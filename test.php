@@ -58,11 +58,11 @@ if ($full) { ?><!DOCTYPE html>
     </div>
     <label class="ms"><input type="checkbox" id="wvtMs" checked> Also light my remote FPPs (MultiSync)</label>
     <button class="go" id="wvtGo">Light it up</button>
-    <button class="stop" id="wvtStop" hidden>Stop</button>
+    <button class="stop" id="wvtStop" title="Turns test mode off on this FPP (and its remotes with MultiSync), whoever started it">Stop</button>
     <p class="muted" id="wvtTimer"></p>
   </div>
-  <div class="row" style="margin-top:8px"><a class="btn" id="wvtBack" href="#">← Back to the Wiring Viewer</a><button id="wvtStopAll" title="Turns test mode off on this FPP and its remotes">Stop all testing</button></div>
-  <p class="muted" style="margin-top:18px">Lights only the channels sent from the Wiring Viewer, using FPP's own test mode. It turns itself off after one minute.</p>
+  <div class="row" style="margin-top:8px"><a class="btn" id="wvtBack" href="#">← Back to the Wiring Viewer</a></div>
+  <p class="muted" style="margin-top:18px">Lights only the channels sent from the Wiring Viewer, using FPP's own test mode. It turns itself off after one minute and closes this window; Stop keeps it open.</p>
 </div>
 <script>
 (function () {
@@ -119,17 +119,24 @@ if ($full) { ?><!DOCTYPE html>
       .then(function (r) { if (!r.ok) throw new Error(r.status); })
       .catch(function () { msg("warn", "FPP didn't accept the test. Check that this FPP is running and that its outputs come from xLights (FPP Connect)."); });
   }
-  function stop() {
-    if (!on) return; on = false; clearInterval(tick); $("wvtTimer").textContent = "";
-    command("Test Stop", []); $("wvtStop").hidden = true; $("wvtGo").hidden = false; msg("", "");
+  function stop(always) {   // the Stop button always stops (even a test started elsewhere); leaving the page only stops our own
+    if (!on && !always) return; on = false; clearInterval(tick); $("wvtTimer").textContent = "";
+    command("Test Stop", []); $("wvtGo").hidden = false; msg("", always ? "" : "");
+  }
+  function closeWin() {   // only a window the viewer opened can close itself; otherwise just say it's off
+    if (window.opener && !window.opener.closed) { try { window.opener.focus(); } catch (_) {} setTimeout(function () { window.close(); }, 150); }
+    else msg("ok", "Turned off after one minute. Tap Light it up to test again.");
   }
   function start() {
     // never on top of a running show
     api("GET", "api/fppd/status").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (s) {
       if (s && /playing/i.test(s.status_name || "")) { msg("warn", "A show is playing on this FPP. Stop it first, then try again."); return; }
-      on = true; $("wvtGo").hidden = true; $("wvtStop").hidden = false; msg("ok", "Lit. Tap Stop when you're done.");
+      on = true; $("wvtGo").hidden = true; msg("ok", "Lit. Tap Stop when you're done.");
       send(); left = 60; clearInterval(tick);
-      tick = setInterval(function () { left--; $("wvtTimer").textContent = "Turns off in " + left + " s"; if (left <= 0) stop(); }, 1000);
+      tick = setInterval(function () {
+        left--; $("wvtTimer").textContent = "Turns off in " + left + " s";
+        if (left <= 0) { stop(); closeWin(); }   // time's up: turn it off and close this window (Stop keeps it open)
+      }, 1000);
     });
   }
   function refresh() {
@@ -146,8 +153,7 @@ if ($full) { ?><!DOCTYPE html>
     else if (b.dataset.m) mode = b.dataset.m;
     else if (b.dataset.step) pix = Math.min(px, Math.max(1, pix + +b.dataset.step));
     else if (b.id === "wvtGo") return start();
-    else if (b.id === "wvtStop") return stop();
-    else if (b.id === "wvtStopAll") { on = true; return stop(); }
+    else if (b.id === "wvtStop") return stop(true);
     else return;
     refresh();
   });
