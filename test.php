@@ -42,6 +42,7 @@ if ($full) { ?><!DOCTYPE html>
         <button class="sw" data-c="0,255,0" style="background:#3fb950" aria-label="Green"></button>
         <button class="sw" data-c="0,0,255" style="background:#3b82f6" aria-label="Blue"></button>
         <button class="sw" data-c="255,255,255" style="background:#f2f2f2" aria-label="White"></button>
+        <button class="sw" data-c="cycle" style="background:conic-gradient(#e5484d 0 33%,#3fb950 0 66%,#3b82f6 0)" aria-label="Red, green, blue cycle" title="Cycles red, green, blue (1 second each)"></button>
       </div>
       <div class="lbl" style="margin-top:14px">Brightness</div>
       <div class="row" id="wvtLevels"><button data-l="100" id="wvtL100">Your setting</button><button data-l="50">Half of it</button><button data-l="25">A quarter</button></div>
@@ -112,10 +113,12 @@ if ($full) { ?><!DOCTYPE html>
     return api("POST", "api/command", { command: name, multisyncCommand: $("wvtMs").checked, multisyncHosts: "", args: args });
   }
   function send() {
-    var c = color.map(function (v) { return Math.round(v * level / 100); });
-    var hex = "#" + c.map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("");
+    var hx = function (v) { return ("0" + Math.round(v * level / 100).toString(16)).slice(-2); };
     var set = mode === "walk" ? pixelRange(pix) : ranges.map(function (r) { return r[0] + "-" + r[1]; }).join(",");
-    return command("Test Start", ["1000", "RGB Single Color", set, hex])
+    // RGB cycle: FPP's "Custom Cycle" with red, green and blue at the chosen brightness, one second each
+    var args = color === "cycle" ? ["1000", "Custom Cycle", set, [hx(255) + "0000", "00" + hx(255) + "00", "0000" + hx(255)].join("").toUpperCase()]
+      : ["1000", "RGB Single Color", set, "#" + color.map(hx).join("")];
+    return command("Test Start", args)
       .then(function (r) { if (!r.ok) throw new Error(r.status); })
       .catch(function () { msg("warn", "FPP didn't accept the test. Check that this FPP is running and that its outputs come from xLights (FPP Connect)."); });
   }
@@ -140,7 +143,7 @@ if ($full) { ?><!DOCTYPE html>
     });
   }
   function refresh() {
-    [].forEach.call(document.querySelectorAll("#wvtColors button"), function (b) { b.classList.toggle("on", b.dataset.c === color.join(",")); });
+    [].forEach.call(document.querySelectorAll("#wvtColors button"), function (b) { b.classList.toggle("on", b.dataset.c === (color === "cycle" ? "cycle" : color.join(","))); });
     [].forEach.call(document.querySelectorAll("#wvtLevels button"), function (b) { b.classList.toggle("on", +b.dataset.l === level); });
     $("wvtFill").classList.toggle("on", mode === "fill"); $("wvtWalk").classList.toggle("on", mode === "walk");
     $("wvtWalkRow").hidden = mode !== "walk"; $("wvtPx").textContent = pix + " / " + px;
@@ -148,7 +151,7 @@ if ($full) { ?><!DOCTYPE html>
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
-    if (b.dataset.c) color = b.dataset.c.split(",").map(Number);
+    if (b.dataset.c) color = b.dataset.c === "cycle" ? "cycle" : b.dataset.c.split(",").map(Number);
     else if (b.dataset.l) level = +b.dataset.l;
     else if (b.dataset.m) mode = b.dataset.m;
     else if (b.dataset.step) pix = Math.min(px, Math.max(1, pix + +b.dataset.step));
