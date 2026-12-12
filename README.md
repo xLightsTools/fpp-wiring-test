@@ -9,8 +9,9 @@ In the Wiring Viewer, open a prop and tap **Test**. This page opens on your FPP 
 - light it all, or **one pixel at a time** to find where a string stops
 - tap **Stop**, or let it turn itself off after one minute
 
-It uses FPP's own test mode (the same one as **Status/Control → Testing**) and only the channels the
-Wiring Viewer sends. It won't start while a show is playing, and it changes nothing else on your FPP.
+It uses FPP's own **Test Start** command (the same as **Status/Control → Display Testing**) and only the channels the
+Wiring Viewer sends. With **MultiSync** on (the default) your remote FPPs light their part too, so props on other
+networks or behind an FPP proxy work from this one FPP. It won't start while a show is playing, and it changes nothing else on your FPP.
 
 ## Install
 
@@ -20,7 +21,7 @@ Wiring Viewer sends. It won't start while a show is playing, and it changes noth
    `https://raw.githubusercontent.com/xLightsTools/fpp-wiring-test/main/pluginInfo.json`
 3. Click **Install**.
 
-Install it on the FPP that plays your show (your "Player Only" FPP in xLights). The Wiring Viewer finds that FPP's
+Install it on the FPP that plays your show (your "Player Only" FPP in xLights). The remotes don't need it. The Wiring Viewer finds that FPP's
 address in your xLights setup; you can change it under **Manage → Test lights with FPP**.
 
 ## Good to know

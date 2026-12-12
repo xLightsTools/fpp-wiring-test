@@ -2,7 +2,7 @@
 /*
  * Wiring Viewer Test: lights a prop, string or port that the xLights Wiring Viewer sent here.
  * The viewer links to:  plugin.php?plugin=fpp-wiring-test&page=test.php&nopage=1&n=NAME&w=prop|string|port&ch=START-END[;START-END...]&cpp=3
- * Everything happens in the browser through FPP's own /api/testmode (the same one Status/Control -> Testing uses).
+ * Everything happens in the browser through FPP's own "Test Start" / "Test Stop" commands (as Status/Control -> Display Testing), with MultiSync to the remotes.
  */
 $full = isset($_GET['nopage']);
 if ($full) { ?><!DOCTYPE html>
@@ -27,6 +27,7 @@ if ($full) { ?><!DOCTYPE html>
 .wvt .px{font:600 22px ui-monospace,Menlo,monospace;min-width:120px;text-align:center}
 .wvt .muted{color:#8a919b;font-size:13px}
 .wvt [hidden]{display:none!important}
+.wvt .ms{display:flex;gap:8px;align-items:center;margin:0 0 12px;color:#c9ced6;font-size:14px}.wvt .ms input{width:18px;height:18px}
 #wvtWalkRow{flex-wrap:nowrap;justify-content:space-between}#wvtWalkRow button{padding:9px 12px}#wvtWalkRow .px{min-width:0;flex:1;font-size:20px}
 </style>
 <div class="wvt">
@@ -55,11 +56,12 @@ if ($full) { ?><!DOCTYPE html>
         <button data-step="1">▶</button><button data-step="10">+10</button>
       </div>
     </div>
+    <label class="ms"><input type="checkbox" id="wvtMs" checked> Also light my remote FPPs (MultiSync)</label>
     <button class="go" id="wvtGo">Light it up</button>
     <button class="stop" id="wvtStop" hidden>Stop</button>
     <p class="muted" id="wvtTimer"></p>
   </div>
-  <div class="row" style="margin-top:8px"><a class="btn" id="wvtBack" href="#">← Back to the Wiring Viewer</a></div>
+  <div class="row" style="margin-top:8px"><a class="btn" id="wvtBack" href="#">← Back to the Wiring Viewer</a><button id="wvtStopAll" title="Turns test mode off on this FPP and its remotes">Stop all testing</button></div>
   <p class="muted" style="margin-top:18px">Lights only the channels sent from the Wiring Viewer, using FPP's own test mode. It turns itself off after one minute.</p>
 </div>
 <script>
@@ -73,6 +75,7 @@ if ($full) { ?><!DOCTYPE html>
   var back = q.get("back") || "";
   $("wvtBack").onclick = function (e) {
     e.preventDefault(); stop();
+    if (window.opener && !window.opener.closed) { try { window.opener.focus(); } catch (_) {} setTimeout(function () { window.close(); }, 150); return; }
     if (history.length > 1) history.back(); else if (/^https:\/\//.test(back)) location.href = back; else location.href = "https://www.xlightstools.com/wiring/";
   };
   function msg(cls, text) { var d = $("wvtMsg"); d.innerHTML = ""; if (!text) return; var m = document.createElement("div"); m.className = "msg " + cls; m.textContent = text; d.appendChild(m); }
@@ -103,16 +106,22 @@ if ($full) { ?><!DOCTYPE html>
     }
     return ranges[0][0] + "-" + (ranges[0][0] + cpp - 1);
   }
+  /* the same FPP Command as Status/Control -> Display Testing: "Test Start" / "Test Stop", with MultiSync so the
+     remote FPPs (other networks, proxies) light the channels they drive too */
+  function command(name, args) {
+    return api("POST", "api/command", { command: name, multisyncCommand: $("wvtMs").checked, multisyncHosts: "", args: args });
+  }
   function send() {
     var c = color.map(function (v) { return Math.round(v * level / 100); });
-    var set = mode === "walk" ? pixelRange(pix) : ranges.map(function (r) { return r[0] + "-" + r[1]; }).join(";");
-    return api("POST", "api/testmode", { enabled: 1, mode: "RGBFill", channelSet: set, channelSetType: "channelRange", color1: c[0], color2: c[1], color3: c[2] })
+    var hex = "#" + c.map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("");
+    var set = mode === "walk" ? pixelRange(pix) : ranges.map(function (r) { return r[0] + "-" + r[1]; }).join(",");
+    return command("Test Start", ["1000", "RGB Single Color", set, hex])
       .then(function (r) { if (!r.ok) throw new Error(r.status); })
       .catch(function () { msg("warn", "FPP didn't accept the test. Check that this FPP is running and that its outputs come from xLights (FPP Connect)."); });
   }
   function stop() {
     if (!on) return; on = false; clearInterval(tick); $("wvtTimer").textContent = "";
-    api("POST", "api/testmode", { enabled: 0 }); $("wvtStop").hidden = true; $("wvtGo").hidden = false; msg("", "");
+    command("Test Stop", []); $("wvtStop").hidden = true; $("wvtGo").hidden = false; msg("", "");
   }
   function start() {
     // never on top of a running show
@@ -138,8 +147,13 @@ if ($full) { ?><!DOCTYPE html>
     else if (b.dataset.step) pix = Math.min(px, Math.max(1, pix + +b.dataset.step));
     else if (b.id === "wvtGo") return start();
     else if (b.id === "wvtStop") return stop();
+    else if (b.id === "wvtStopAll") { on = true; return stop(); }
     else return;
     refresh();
+  });
+  $("wvtMs").addEventListener("change", function () {
+    if (!on) return;
+    api("POST", "api/command", { command: "Test Stop", multisyncCommand: true, multisyncHosts: "", args: [] }).then(send);
   });
   window.addEventListener("pagehide", stop);
   refresh();
