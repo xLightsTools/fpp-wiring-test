@@ -5,7 +5,7 @@ Light up a prop, one string of a prop, or a whole port on your controllers strai
 
 In the Wiring Viewer, open a prop and tap **Test**. This page opens on your FPP and lights it up. Then you can:
 
-- pick a color (red, green, blue or white) and a brightness (25%, 50% or 100%)
+- pick a color (red, green, blue or white); it lights at the brightness set in xLights for that port or prop, or dimmer (half or a quarter of it), never brighter
 - light it all, or **one pixel at a time** to find where a string stops
 - tap **Stop**, or let it turn itself off after one minute
 

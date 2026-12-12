@@ -43,7 +43,8 @@ if ($full) { ?><!DOCTYPE html>
         <button class="sw" data-c="255,255,255" style="background:#f2f2f2" aria-label="White"></button>
       </div>
       <div class="lbl" style="margin-top:14px">Brightness</div>
-      <div class="row" id="wvtLevels"><button data-l="25">25%</button><button data-l="50">50%</button><button data-l="100">100%</button></div>
+      <div class="row" id="wvtLevels"><button data-l="100" id="wvtL100">Your setting</button><button data-l="50">Half of it</button><button data-l="25">A quarter</button></div>
+      <p class="muted" id="wvtBr" style="margin:8px 0 0"></p>
     </div>
     <div class="card">
       <div class="lbl">Light</div>
@@ -68,7 +69,7 @@ if ($full) { ?><!DOCTYPE html>
   var ranges = (q.get("ch") || "").split(";").map(function (r) { var m = /^(\d+)-(\d+)$/.exec(r.trim()); return m ? [+m[1], +m[2]] : null; })
     .filter(function (r) { return r && r[0] >= 1 && r[1] >= r[0]; });
   var px = ranges.reduce(function (s, r) { return s + Math.floor((r[1] - r[0] + 1) / cpp); }, 0);
-  var color = [255, 0, 0], level = 50, mode = "fill", pix = 1, on = false, left = 0, tick = null;
+  var color = [255, 0, 0], level = 100, mode = "fill", pix = 1, on = false, left = 0, tick = null;
   var back = q.get("back") || "";
   $("wvtBack").onclick = function (e) {
     e.preventDefault(); stop();
@@ -84,6 +85,11 @@ if ($full) { ?><!DOCTYPE html>
   $("wvtSub").textContent = (what === "port" ? "Whole port" : what === "string" ? "One string of a prop" : "Prop") + " · " + px.toLocaleString() + " px · channels " +
     ranges.map(function (r) { return r[0].toLocaleString() + "–" + r[1].toLocaleString(); }).join(", ");
   $("wvtUi").hidden = false;
+  /* brightness: the port / prop brightness from xLights is applied by the controller itself, so a full value here
+     already lights at that setting. Only dimmer than that is offered, never brighter. */
+  var br = parseInt(q.get("br"), 10);
+  if (br > 0 && br <= 100) { $("wvtL100").textContent = "Your setting (" + br + "%)"; $("wvtBr").textContent = "The controller applies the brightness set in xLights (" + br + "%). Half and a quarter are of that."; }
+  else $("wvtBr").textContent = "The controller applies the brightness set in xLights. Half and a quarter are of that.";
 
   function api(method, path, body) {
     return fetch(path, { method: method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, keepalive: true, cache: "no-store" });
