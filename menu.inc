@@ -1,7 +1,7 @@
 <?php
 $menuEntries = Array(
-    Array('text' => 'Wiring Viewer Test', 'type' => 'status', 'page' => 'test.php', 'wrap' => 1),
-    Array('text' => 'Wiring Viewer Test - Help', 'type' => 'help', 'page' => 'https://github.com/xLightsTools/fpp-wiring-test', 'wrap' => 1)
+    Array('text' => 'Wiring Viewer Display Testing', 'type' => 'status', 'page' => 'test.php', 'wrap' => 1),
+    Array('text' => 'Wiring Viewer Display Testing - Help', 'type' => 'help', 'page' => 'https://github.com/xLightsTools/fpp-wiring-test', 'wrap' => 1)
 );
 foreach ($menuEntries as $entry) {
     if ($entry['type'] != $menu) continue;

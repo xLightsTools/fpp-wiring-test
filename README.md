@@ -1,4 +1,4 @@
-# Wiring Viewer Test (FPP plugin)
+# Wiring Viewer Display Testing (FPP plugin)
 
 Light up a prop, one string of a prop, or a whole port on your controllers straight from the
 [xLights Wiring Viewer](https://www.xlightstools.com/wiring/), on your phone or your computer.

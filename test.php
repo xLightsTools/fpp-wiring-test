@@ -1,13 +1,13 @@
 <?php
 /*
- * Wiring Viewer Test: lights a prop, string or port that the xLights Wiring Viewer sent here.
+ * Wiring Viewer Display Testing: lights a prop, string or port that the xLights Wiring Viewer sent here.
  * The viewer links to:  plugin.php?plugin=fpp-wiring-test&page=test.php&nopage=1&n=NAME&w=prop|string|port&ch=START-END[;START-END...]&cpp=3
  * Everything happens in the browser through FPP's own "Test Start" / "Test Stop" commands (as Status/Control -> Display Testing), with MultiSync to the remotes.
  */
 $full = isset($_GET['nopage']);
 if ($full) { ?><!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wiring Viewer Test</title></head><body class="wvt-body">
+<title>Wiring Viewer Display Testing</title></head><body class="wvt-body">
 <?php } ?>
 <style>
 .wvt-body{margin:0;background:#0c0e11;color:#e7e9ec;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -31,7 +31,7 @@ if ($full) { ?><!DOCTYPE html>
 #wvtWalkRow{flex-wrap:nowrap;justify-content:space-between}#wvtWalkRow button{padding:9px 12px}#wvtWalkRow .px{min-width:0;flex:1;font-size:20px}
 </style>
 <div class="wvt">
-  <h1 id="wvtName">Wiring Viewer Test</h1>
+  <h1 id="wvtName">Wiring Viewer Display Testing</h1>
   <div class="sub" id="wvtSub"></div>
   <div id="wvtMsg"></div>
   <div id="wvtUi" hidden>
@@ -81,7 +81,7 @@ if ($full) { ?><!DOCTYPE html>
   };
   function msg(cls, text) { var d = $("wvtMsg"); d.innerHTML = ""; if (!text) return; var m = document.createElement("div"); m.className = "msg " + cls; m.textContent = text; d.appendChild(m); }
   if (!ranges.length) {
-    $("wvtName").textContent = "Wiring Viewer Test";
+    $("wvtName").textContent = "Wiring Viewer Display Testing";
     $("wvtSub").textContent = "In the Wiring Viewer, open a prop and tap Test. It opens here and lights that prop.";
     return;
   }
