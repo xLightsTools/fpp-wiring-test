@@ -1,0 +1,143 @@
+<?php
+/*
+ * Wiring Viewer Test: lights a prop, string or port that the xLights Wiring Viewer sent here.
+ * The viewer links to:  plugin.php?plugin=fpp-wiring-test&page=test.php&nopage=1&n=NAME&w=prop|string|port&ch=START-END[;START-END...]&cpp=3
+ * Everything happens in the browser through FPP's own /api/testmode (the same one Status/Control -> Testing uses).
+ */
+$full = isset($_GET['nopage']);
+if ($full) { ?><!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wiring Viewer Test</title></head><body class="wvt-body">
+<?php } ?>
+<style>
+.wvt-body{margin:0;background:#0c0e11;color:#e7e9ec;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wvt{max-width:520px;margin:0 auto;padding:16px}
+.wvt h1{font-size:20px;margin:4px 0 2px}.wvt .sub{color:#8a919b;font-size:13px;margin-bottom:14px}
+.wvt .card{background:#15181d;border:1px solid #2a3039;border-radius:12px;padding:14px;margin-bottom:12px}
+.wvt .lbl{font-size:12px;color:#8a919b;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.wvt .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wvt button,.wvt a.btn{font:inherit;border-radius:999px;border:1px solid #3a414c;background:#1b1f25;color:#e7e9ec;padding:9px 16px;cursor:pointer;text-decoration:none}
+.wvt button.on{outline:2px solid #6ea8ff;outline-offset:1px}
+.wvt .sw{width:44px;height:44px;padding:0;border-radius:50%}
+.wvt .stop{width:100%;padding:14px;font-size:18px;font-weight:600;background:#c0392b;border-color:#c0392b;color:#fff;margin-top:4px}
+.wvt .go{width:100%;padding:14px;font-size:18px;font-weight:600;background:#6ea8ff;border-color:#6ea8ff;color:#0b0d10}
+.wvt .msg{padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:14px}
+.wvt .warn{background:rgba(255,204,51,.12);border:1px solid rgba(255,204,51,.4);color:#ffd866}
+.wvt .ok{background:rgba(63,185,80,.12);border:1px solid rgba(63,185,80,.4);color:#7ee787}
+.wvt .px{font:600 22px ui-monospace,Menlo,monospace;min-width:120px;text-align:center}
+.wvt .muted{color:#8a919b;font-size:13px}
+.wvt [hidden]{display:none!important}
+#wvtWalkRow{flex-wrap:nowrap;justify-content:space-between}#wvtWalkRow button{padding:9px 12px}#wvtWalkRow .px{min-width:0;flex:1;font-size:20px}
+</style>
+<div class="wvt">
+  <h1 id="wvtName">Wiring Viewer Test</h1>
+  <div class="sub" id="wvtSub"></div>
+  <div id="wvtMsg"></div>
+  <div id="wvtUi" hidden>
+    <div class="card">
+      <div class="lbl">Color</div>
+      <div class="row" id="wvtColors">
+        <button class="sw" data-c="255,0,0" style="background:#e5484d" aria-label="Red"></button>
+        <button class="sw" data-c="0,255,0" style="background:#3fb950" aria-label="Green"></button>
+        <button class="sw" data-c="0,0,255" style="background:#3b82f6" aria-label="Blue"></button>
+        <button class="sw" data-c="255,255,255" style="background:#f2f2f2" aria-label="White"></button>
+      </div>
+      <div class="lbl" style="margin-top:14px">Brightness</div>
+      <div class="row" id="wvtLevels"><button data-l="25">25%</button><button data-l="50">50%</button><button data-l="100">100%</button></div>
+    </div>
+    <div class="card">
+      <div class="lbl">Light</div>
+      <div class="row"><button data-m="fill" id="wvtFill">All of it</button><button data-m="walk" id="wvtWalk">One pixel at a time</button></div>
+      <div class="row" id="wvtWalkRow" style="margin-top:12px" hidden>
+        <button data-step="-10">−10</button><button data-step="-1">◀</button>
+        <span class="px" id="wvtPx"></span>
+        <button data-step="1">▶</button><button data-step="10">+10</button>
+      </div>
+    </div>
+    <button class="go" id="wvtGo">Light it up</button>
+    <button class="stop" id="wvtStop" hidden>Stop</button>
+    <p class="muted" id="wvtTimer"></p>
+  </div>
+  <div class="row" style="margin-top:8px"><a class="btn" id="wvtBack" href="#">← Back to the Wiring Viewer</a></div>
+  <p class="muted" style="margin-top:18px">Lights only the channels sent from the Wiring Viewer, using FPP's own test mode. It turns itself off after one minute.</p>
+</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
+  var name = q.get("n") || "", what = q.get("w") || "prop", cpp = Math.max(1, parseInt(q.get("cpp"), 10) || 3);
+  var ranges = (q.get("ch") || "").split(";").map(function (r) { var m = /^(\d+)-(\d+)$/.exec(r.trim()); return m ? [+m[1], +m[2]] : null; })
+    .filter(function (r) { return r && r[0] >= 1 && r[1] >= r[0]; });
+  var px = ranges.reduce(function (s, r) { return s + Math.floor((r[1] - r[0] + 1) / cpp); }, 0);
+  var color = [255, 0, 0], level = 50, mode = "fill", pix = 1, on = false, left = 0, tick = null;
+  var back = q.get("back") || "";
+  $("wvtBack").onclick = function (e) {
+    e.preventDefault(); stop();
+    if (history.length > 1) history.back(); else if (/^https:\/\//.test(back)) location.href = back; else location.href = "https://www.xlightstools.com/wiring/";
+  };
+  function msg(cls, text) { var d = $("wvtMsg"); d.innerHTML = ""; if (!text) return; var m = document.createElement("div"); m.className = "msg " + cls; m.textContent = text; d.appendChild(m); }
+  if (!ranges.length) {
+    $("wvtName").textContent = "Wiring Viewer Test";
+    $("wvtSub").textContent = "In the Wiring Viewer, open a prop and tap Test. It opens here and lights that prop.";
+    return;
+  }
+  $("wvtName").textContent = name || "Channels " + ranges.map(function (r) { return r[0] + "–" + r[1]; }).join(", ");
+  $("wvtSub").textContent = (what === "port" ? "Whole port" : what === "string" ? "One string of a prop" : "Prop") + " · " + px.toLocaleString() + " px · channels " +
+    ranges.map(function (r) { return r[0].toLocaleString() + "–" + r[1].toLocaleString(); }).join(", ");
+  $("wvtUi").hidden = false;
+
+  function api(method, path, body) {
+    return fetch(path, { method: method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, keepalive: true, cache: "no-store" });
+  }
+  function pixelRange(i) {   // channels of pixel i (1-based) across the ranges
+    var n = i - 1;
+    for (var k = 0; k < ranges.length; k++) {
+      var cnt = Math.floor((ranges[k][1] - ranges[k][0] + 1) / cpp);
+      if (n < cnt) { var a = ranges[k][0] + n * cpp; return a + "-" + (a + cpp - 1); }
+      n -= cnt;
+    }
+    return ranges[0][0] + "-" + (ranges[0][0] + cpp - 1);
+  }
+  function send() {
+    var c = color.map(function (v) { return Math.round(v * level / 100); });
+    var set = mode === "walk" ? pixelRange(pix) : ranges.map(function (r) { return r[0] + "-" + r[1]; }).join(";");
+    return api("POST", "api/testmode", { enabled: 1, mode: "RGBFill", channelSet: set, channelSetType: "channelRange", color1: c[0], color2: c[1], color3: c[2] })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); })
+      .catch(function () { msg("warn", "FPP didn't accept the test. Check that this FPP is running and that its outputs come from xLights (FPP Connect)."); });
+  }
+  function stop() {
+    if (!on) return; on = false; clearInterval(tick); $("wvtTimer").textContent = "";
+    api("POST", "api/testmode", { enabled: 0 }); $("wvtStop").hidden = true; $("wvtGo").hidden = false; msg("", "");
+  }
+  function start() {
+    // never on top of a running show
+    api("GET", "api/fppd/status").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (s) {
+      if (s && /playing/i.test(s.status_name || "")) { msg("warn", "A show is playing on this FPP. Stop it first, then try again."); return; }
+      on = true; $("wvtGo").hidden = true; $("wvtStop").hidden = false; msg("ok", "Lit. Tap Stop when you're done.");
+      send(); left = 60; clearInterval(tick);
+      tick = setInterval(function () { left--; $("wvtTimer").textContent = "Turns off in " + left + " s"; if (left <= 0) stop(); }, 1000);
+    });
+  }
+  function refresh() {
+    [].forEach.call(document.querySelectorAll("#wvtColors button"), function (b) { b.classList.toggle("on", b.dataset.c === color.join(",")); });
+    [].forEach.call(document.querySelectorAll("#wvtLevels button"), function (b) { b.classList.toggle("on", +b.dataset.l === level); });
+    $("wvtFill").classList.toggle("on", mode === "fill"); $("wvtWalk").classList.toggle("on", mode === "walk");
+    $("wvtWalkRow").hidden = mode !== "walk"; $("wvtPx").textContent = pix + " / " + px;
+    if (on) { send(); left = 60; }
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button"); if (!b) return;
+    if (b.dataset.c) color = b.dataset.c.split(",").map(Number);
+    else if (b.dataset.l) level = +b.dataset.l;
+    else if (b.dataset.m) mode = b.dataset.m;
+    else if (b.dataset.step) pix = Math.min(px, Math.max(1, pix + +b.dataset.step));
+    else if (b.id === "wvtGo") return start();
+    else if (b.id === "wvtStop") return stop();
+    else return;
+    refresh();
+  });
+  window.addEventListener("pagehide", stop);
+  refresh();
+  start();   // opened from the viewer: light it straight away
+})();
+</script>
+<?php if ($full) { ?></body></html><?php } ?>
