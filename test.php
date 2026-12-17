@@ -27,8 +27,11 @@ if ($full) { ?><!DOCTYPE html>
 .wvt .px{font:600 22px ui-monospace,Menlo,monospace;min-width:120px;text-align:center}
 .wvt .muted{color:#8a919b;font-size:13px}
 .wvt [hidden]{display:none!important}
+.wvt button.lv{display:inline-flex;flex-direction:column;align-items:center;gap:1px;min-width:96px;padding:8px 14px;border-radius:14px;line-height:1.15}
+.wvt button.lv b{font-size:17px}
+#wvtModes{flex-wrap:nowrap;gap:6px}#wvtModes button{flex:1 1 auto;padding:9px 10px;white-space:nowrap;font-size:14px}.wvt button.lv small{font-size:11.5px;color:#8a919b}
 .wvt .ms{display:flex;gap:8px;align-items:center;margin:0 0 12px;color:#c9ced6;font-size:14px}.wvt .ms input{width:18px;height:18px}
-#wvtWalkRow{flex-wrap:nowrap;justify-content:space-between}#wvtWalkRow button{padding:9px 12px}#wvtWalkRow .px{min-width:0;flex:1;font-size:20px}
+#wvtWalkRow{flex-wrap:nowrap;justify-content:space-between}#wvtWalkRow button{padding:9px 12px}#wvtWalkRow .px{min-width:0;flex:1;font-size:20px;white-space:nowrap}@media (max-width:380px){#wvtWalkRow .px{font-size:17px}#wvtWalkRow button{padding:9px 10px}}
 </style>
 <div class="wvt">
   <h1 id="wvtName">Wiring Viewer Display Testing</h1>
@@ -45,17 +48,18 @@ if ($full) { ?><!DOCTYPE html>
         <button class="sw" data-c="cycle" style="background:conic-gradient(#e5484d 0 33%,#3fb950 0 66%,#3b82f6 0)" aria-label="Red, green, blue cycle" title="Cycles red, green, blue (1 second each)"></button>
       </div>
       <div class="lbl" style="margin-top:14px">Brightness</div>
-      <div class="row" id="wvtLevels"><button data-l="100" id="wvtL100">Your setting</button><button data-l="50">Half of it</button><button data-l="25">A quarter</button></div>
+      <div class="row" id="wvtLevels"><button class="lv" data-l="100"><b>Full</b><small>Your setting</small></button><button class="lv" data-l="50"><b>Half</b><small>Half of it</small></button><button class="lv" data-l="25"><b>Quarter</b><small>A quarter</small></button></div>
       <p class="muted" id="wvtBr" style="margin:8px 0 0"></p>
     </div>
     <div class="card">
       <div class="lbl">Light</div>
-      <div class="row"><button data-m="fill" id="wvtFill">All of it</button><button data-m="walk" id="wvtWalk">One pixel at a time</button></div>
+      <div class="row" id="wvtModes"><button data-m="fill" id="wvtFill">All of it</button><button data-m="walk" id="wvtWalk">One pixel at a time</button><button data-m="trail" id="wvtTrail" title="Pixels 1 up to the one shown stay lit">Trail</button></div>
       <div class="row" id="wvtWalkRow" style="margin-top:12px" hidden>
         <button data-step="-10">−10</button><button data-step="-1">◀</button>
         <span class="px" id="wvtPx"></span>
         <button data-step="1">▶</button><button data-step="10">+10</button>
       </div>
+      <p class="muted" id="wvtTrailNote" style="margin:8px 0 0;text-align:center" hidden></p>
     </div>
     <label class="ms"><input type="checkbox" id="wvtMs" checked> Also light my remote FPPs (MultiSync)</label>
     <button class="go" id="wvtGo">Light it up</button>
@@ -92,7 +96,10 @@ if ($full) { ?><!DOCTYPE html>
   /* brightness: the port / prop brightness from xLights is applied by the controller itself, so a full value here
      already lights at that setting. Only dimmer than that is offered, never brighter. */
   var br = parseInt(q.get("br"), 10);
-  if (br > 0 && br <= 100) { $("wvtL100").textContent = "Your setting (" + br + "%)"; $("wvtBr").textContent = "The controller applies the brightness set in xLights (" + br + "%). Half and a quarter are of that."; }
+  if (br > 0 && br <= 100) {
+    // the buttons show the real brightness the pixels will light at: 30% / 15% / 7.5%
+    [].forEach.call(document.querySelectorAll("#wvtLevels button"), function (b) { b.querySelector("b").textContent = (+(br * b.dataset.l / 100).toFixed(1)) + "%"; });
+    $("wvtBr").textContent = "The controller applies the brightness set in xLights (" + br + "%). Half and a quarter are of that."; }
   else $("wvtBr").textContent = "The controller applies the brightness set in xLights. Half and a quarter are of that.";
 
   function api(method, path, body) {
@@ -107,6 +114,15 @@ if ($full) { ?><!DOCTYPE html>
     }
     return ranges[0][0] + "-" + (ranges[0][0] + cpp - 1);
   }
+  function trailRange(i) {   // channels of pixels 1..i across the ranges (Trail: they all stay lit)
+    var n = i, out = [];
+    for (var k = 0; k < ranges.length && n > 0; k++) {
+      var cnt = Math.floor((ranges[k][1] - ranges[k][0] + 1) / cpp), take = Math.min(n, cnt);
+      if (take > 0) out.push(ranges[k][0] + "-" + (ranges[k][0] + take * cpp - 1));
+      n -= take;
+    }
+    return out.join(",") || pixelRange(1);
+  }
   /* the same FPP Command as Status/Control -> Display Testing: "Test Start" / "Test Stop", with MultiSync so the
      remote FPPs (other networks, proxies) light the channels they drive too */
   function command(name, args) {
@@ -114,7 +130,7 @@ if ($full) { ?><!DOCTYPE html>
   }
   function send() {
     var hx = function (v) { return ("0" + Math.round(v * level / 100).toString(16)).slice(-2); };
-    var set = mode === "walk" ? pixelRange(pix) : ranges.map(function (r) { return r[0] + "-" + r[1]; }).join(",");
+    var set = mode === "walk" ? pixelRange(pix) : mode === "trail" ? trailRange(pix) : ranges.map(function (r) { return r[0] + "-" + r[1]; }).join(",");
     // RGB cycle: FPP's "Custom Cycle" with red, green and blue at the chosen brightness, one second each
     var args = color === "cycle" ? ["1000", "Custom Cycle", set, [hx(255) + "0000", "00" + hx(255) + "00", "0000" + hx(255)].join("").toUpperCase()]
       : ["1000", "RGB Single Color", set, "#" + color.map(hx).join("")];
@@ -145,8 +161,9 @@ if ($full) { ?><!DOCTYPE html>
   function refresh() {
     [].forEach.call(document.querySelectorAll("#wvtColors button"), function (b) { b.classList.toggle("on", b.dataset.c === (color === "cycle" ? "cycle" : color.join(","))); });
     [].forEach.call(document.querySelectorAll("#wvtLevels button"), function (b) { b.classList.toggle("on", +b.dataset.l === level); });
-    $("wvtFill").classList.toggle("on", mode === "fill"); $("wvtWalk").classList.toggle("on", mode === "walk");
-    $("wvtWalkRow").hidden = mode !== "walk"; $("wvtPx").textContent = pix + " / " + px;
+    $("wvtFill").classList.toggle("on", mode === "fill"); $("wvtWalk").classList.toggle("on", mode === "walk"); $("wvtTrail").classList.toggle("on", mode === "trail");
+    $("wvtWalkRow").hidden = mode === "fill"; $("wvtPx").textContent = pix + " / " + px;
+    $("wvtTrailNote").hidden = mode !== "trail"; $("wvtTrailNote").textContent = pix > 1 ? "Pixels 1–" + pix + " stay lit" : "Pixel 1 lit";
     if (on) { send(); left = 60; }
   }
   document.addEventListener("click", function (e) {
