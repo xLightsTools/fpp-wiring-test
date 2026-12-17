@@ -27,6 +27,15 @@ if ($full) { ?><!DOCTYPE html>
 .wvt .px{font:600 22px ui-monospace,Menlo,monospace;min-width:120px;text-align:center}
 .wvt .muted{color:#8a919b;font-size:13px}
 .wvt [hidden]{display:none!important}
+.wvt .ask{border-color:rgba(255,204,51,.45);background:rgba(255,204,51,.06)}
+.wvt .ask-h{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;color:#ffd866}
+.wvt .ask-h span#wvtAskPl{font-weight:400;color:#c9ced6;font-size:13px}
+.wvt .ask .dot{width:9px;height:9px;border-radius:50%;background:#3fb950;box-shadow:0 0 0 4px rgba(63,185,80,.2)}
+.wvt .ask p{margin:8px 0 12px;color:#c9ced6;font-size:14px}
+.wvt .ask .go2{background:#ffcc33;border-color:#ffcc33;color:#0b0d10;font-weight:600}
+.wvt .dim{opacity:.45;pointer-events:none}
+.wvt .held{opacity:.45}
+.wvt .over{background:rgba(240,136,62,.12);border:1px solid rgba(240,136,62,.45);color:#ffb37a}
 .wvt button.lv{display:inline-flex;flex-direction:column;align-items:center;gap:1px;min-width:96px;padding:8px 14px;border-radius:14px;line-height:1.15}
 .wvt button.lv b{font-size:17px}
 #wvtModes{flex-wrap:nowrap;gap:6px}#wvtModes button{flex:1 1 auto;padding:9px 10px;white-space:nowrap;font-size:14px}.wvt button.lv small{font-size:11.5px;color:#8a919b}
@@ -37,6 +46,11 @@ if ($full) { ?><!DOCTYPE html>
   <h1 id="wvtName">Wiring Viewer Display Testing</h1>
   <div class="sub" id="wvtSub"></div>
   <div id="wvtMsg"></div>
+  <div class="card ask" id="wvtAsk" hidden>
+    <div class="ask-h"><span class="dot"></span>A show is playing<span id="wvtAskPl"></span></div>
+    <p>Testing lights this prop on top of the show. Everything else keeps playing, but visitors will see this prop in the test color until you tap Stop (or for one minute).</p>
+    <div class="row"><button class="go2" id="wvtForce">Light it anyway</button><button id="wvtCancel">Cancel</button></div>
+  </div>
   <div id="wvtUi" hidden>
     <div class="card">
       <div class="lbl">Color</div>
@@ -61,7 +75,7 @@ if ($full) { ?><!DOCTYPE html>
       </div>
       <p class="muted" id="wvtTrailNote" style="margin:8px 0 0;text-align:center" hidden></p>
     </div>
-    <label class="ms"><input type="checkbox" id="wvtMs" checked> Also light my remote FPPs (MultiSync)</label>
+    <label class="ms"><input type="checkbox" id="wvtMs" checked> Use MultiSync for FPP remote if needed</label>
     <button class="go" id="wvtGo">Light it up</button>
     <button class="stop" id="wvtStop" title="Turns test mode off on this FPP (and its remotes with MultiSync), whoever started it">Stop</button>
     <p class="muted" id="wvtTimer"></p>
@@ -146,17 +160,30 @@ if ($full) { ?><!DOCTYPE html>
     if (window.opener && !window.opener.closed) { try { window.opener.focus(); } catch (_) {} setTimeout(function () { window.close(); }, 150); }
     else msg("ok", "Turned off after one minute. Tap Light it up to test again.");
   }
-  function start() {
-    // never on top of a running show
+  function start(force) {
+    // during a show it asks first: the test then lights on top of the show (the rest keeps playing)
     api("GET", "api/fppd/status").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (s) {
-      if (s && /playing/i.test(s.status_name || "")) { msg("warn", "A show is playing on this FPP. Stop it first, then try again."); return; }
-      on = true; $("wvtGo").hidden = true; msg("ok", "Lit. Tap Stop when you're done.");
+      var playing = s && /playing/i.test(s.status_name || "");
+      if (playing && !force) { ask(true, s.current_playlist && s.current_playlist.playlist || ""); return; }
+      ask(false);
+      on = true; $("wvtGo").hidden = true;
+      if (playing) msg("over", "Lit on top of the show. The rest of the show keeps playing; this prop shows the test color until you tap Stop.");
+      else msg("ok", "Lit. Tap Stop when you're done.");
       send(); left = 60; clearInterval(tick);
       tick = setInterval(function () {
         left--; $("wvtTimer").textContent = "Turns off in " + left + " s";
         if (left <= 0) { stop(); closeWin(); }   // time's up: turn it off and close this window (Stop keeps it open)
       }, 1000);
     });
+  }
+  function held(yes) {   // after Cancel: the warning, with Light it up and Stop dimmed (still tappable: Light it up asks again)
+    $("wvtGo").classList.toggle("held", yes); $("wvtStop").classList.toggle("held", yes);
+    msg(yes ? "warn" : "", yes ? "A show is playing on this FPP. Stop it first, then try again." : "");
+  }
+  function ask(show, pl) {   // the "a show is playing" question; the controls stay visible, dimmed, until it's answered
+    $("wvtAsk").hidden = !show; $("wvtUi").classList.toggle("dim", !!show);
+    $("wvtGo").hidden = !!show || on; $("wvtStop").hidden = !!show;
+    if (show) { $("wvtAskPl").textContent = pl ? "· " + pl : ""; msg("", ""); }
   }
   function refresh() {
     [].forEach.call(document.querySelectorAll("#wvtColors button"), function (b) { b.classList.toggle("on", b.dataset.c === (color === "cycle" ? "cycle" : color.join(","))); });
@@ -172,7 +199,9 @@ if ($full) { ?><!DOCTYPE html>
     else if (b.dataset.l) level = +b.dataset.l;
     else if (b.dataset.m) mode = b.dataset.m;
     else if (b.dataset.step) pix = Math.min(px, Math.max(1, pix + +b.dataset.step));
-    else if (b.id === "wvtGo") return start();
+    else if (b.id === "wvtGo") { held(false); return start(); }
+    else if (b.id === "wvtForce") return start(true);
+    else if (b.id === "wvtCancel") { ask(false); held(true); return; }
     else if (b.id === "wvtStop") return stop(true);
     else return;
     refresh();

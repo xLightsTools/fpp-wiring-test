@@ -18,7 +18,7 @@ The test page opens on your FPP and lights it right away. Then you can:
   - **All of it**: every pixel of the prop, string or port.
   - **One pixel at a time**: one pixel lit; step with ◀ ▶ or jump ±10 to find where a string stops or a pixel is bad.
   - **Trail**: pixels 1 up to the one shown stay lit, so testing pixel 24 lights 24 pixels. Step forward to grow it and back to shrink it.
-- **Also light my remote FPPs (MultiSync)**: on by default, so props on remote FPPs or behind an FPP proxy light too.
+- **Use MultiSync for FPP remote if needed**: on by default, so props on remote FPPs or behind an FPP proxy light too.
 - **Stop**: turns test mode off right away and keeps the page open. Stop turns off any test on this FPP, even one started elsewhere.
 
 Each test turns itself off after one minute. When the Wiring Viewer opened the page, it also closes the page and takes you back. Leaving the page turns the test off too.
@@ -44,7 +44,7 @@ button, uninstall it and install it again with the steps above.
 ## How it works
 
 It uses FPP's own **Test Start** and **Test Stop** commands (the same as **Status/Control → Display Testing**) on only the channels
-the Wiring Viewer sends. It won't start while a show is playing, and it changes nothing else on your FPP. Nothing is sent anywhere
+the Wiring Viewer sends. While a show is playing it asks first: **Light it anyway** lights the prop on top of the show (the rest of the show keeps playing, but visitors see that prop in the test color until Stop or the one-minute auto-off), and **Cancel** leaves the show alone. It changes nothing else on your FPP. Nothing is sent anywhere
 outside your FPPs.
 
 You can also open it from FPP's **Status/Control** menu. Without a prop sent from the Wiring Viewer it only explains how to start a test.
