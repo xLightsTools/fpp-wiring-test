@@ -3,7 +3,7 @@
 	"name": "Wiring Viewer Display Testing",
 	"author": "xLightsTools",
 	"iconURL": "https://raw.githubusercontent.com/xLightsTools/fpp-wiring-test/main/icon.png",
-	"description": "Light up one prop, one string or one port straight from the xLights Wiring Viewer (xlightstools.com/wiring) on your phone or computer: tap Test on a prop and it lights here, in the color you pick, or one pixel at a time to find where a string stops. Uses FPP's own built-in test mode; nothing else on this FPP is changed.",
+	"description": "Light up one prop, one string or one port straight from the xLights Wiring Viewer (xlightstools.com/wiring) on your phone or computer: tap Test on a prop and it lights here, in the color you pick, one pixel at a time, or as a trail that leaves pixels 1 up to the one you pick lit, to find where a string stops. Uses FPP's own built-in test mode; nothing else on this FPP is changed.",
 	"homeURL": "https://github.com/xLightsTools/fpp-wiring-test",
 	"srcURL": "https://github.com/xLightsTools/fpp-wiring-test.git",
 	"bugURL": "https://github.com/xLightsTools/fpp-wiring-test/issues",
